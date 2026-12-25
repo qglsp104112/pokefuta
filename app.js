@@ -6,11 +6,11 @@ let db;
 
 function openDB() {
   return new Promise((resolve, reject) => {
-    // 2 はデータベースの版。入れ物を増やすときに数字を上げる
-    const request = indexedDB.open('pokefuta', 2);
+    // 3 はデータベースの版。入れ物を増やすときに数字を上げる
+    const request = indexedDB.open('pokefuta', 3);
     // 初回と版が上がったときだけ実行：足りない入れ物だけ作る（記録は残る）
     request.onupgradeneeded = () => {
-      for (const name of ['visits', 'photos']) {
+      for (const name of ['visits', 'photos', 'spots']) {
         if (!request.result.objectStoreNames.contains(name)) {
           request.result.createObjectStore(name, { keyPath: 'id' });
         }
@@ -44,6 +44,7 @@ L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 const markers = {};   // id -> ピン
+let allSpots = [];    // 表示するポケふたの一覧
 let current;          // 詳細画面で開いているポケふた
 
 // 訪問済みは緑、未訪問は灰色
@@ -114,6 +115,9 @@ async function openDetail(spot) {
   current = spot;
   const visit = await run('visits', 'readonly', (store) => store.get(spot.id));
   $('title').textContent = spot.pokemon;
+  $('route').href = `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`;
+  $('official').hidden = !spot.url;
+  if (spot.url) $('official').href = spot.url;
   $('place').textContent = `${spot.pref} ${spot.place}`;
   $('status').textContent = visit ? `訪問済み（${visit.date}）` : '未訪問';
   $('date').value = visit ? visit.date : today();
@@ -141,21 +145,210 @@ $('remove').onclick = async () => {
 
 $('close').onclick = () => $('detail').close();
 
+// ---- ピン ----
+const PREFS = '北海道,青森県,岩手県,宮城県,秋田県,山形県,福島県,茨城県,栃木県,群馬県,埼玉県,千葉県,東京都,神奈川県,新潟県,富山県,石川県,福井県,山梨県,長野県,岐阜県,静岡県,愛知県,三重県,滋賀県,京都府,大阪府,兵庫県,奈良県,和歌山県,鳥取県,島根県,岡山県,広島県,山口県,徳島県,香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県'.split(',');
+
+// 読み込んだ一覧があればそれを、なければ spots.js のサンプルを使う
+async function loadSpots() {
+  const saved = await run('spots', 'readonly', (store) => store.getAll());
+  allSpots = saved.length ? saved : spots;
+  Object.values(markers).forEach((m) => m.remove());
+  for (const id in markers) delete markers[id];
+  for (const spot of allSpots) {
+    markers[spot.id] = L.circleMarker([spot.lat, spot.lng], { radius: 11, weight: 3 })
+      .addTo(map)
+      .on('click', () => openDetail(spot));
+  }
+  const visits = await run('visits', 'readonly', (store) => store.getAll());
+  const visited = new Set(visits.map((v) => v.id));
+  for (const spot of allSpots) paint(spot.id, visited.has(spot.id));
+}
+
+// ---- 収集率と履歴 ----
+const percent = (done, all) => (all ? Math.round((done / all) * 1000) / 10 : 0);
+
+async function renderStats() {
+  const visits = await run('visits', 'readonly', (store) => store.getAll());
+  const visited = new Set(visits.map((v) => v.id));
+  const done = allSpots.filter((s) => visited.has(s.id)).length;
+  $('total').textContent = `全国：${done} / ${allSpots.length}（${percent(done, allSpots.length)}%）`;
+  $('totalBar').value = allSpots.length ? done / allSpots.length : 0;
+  $('prefs').replaceChildren(...PREFS.map((pref) => {
+    const list = allSpots.filter((s) => s.pref === pref);
+    const n = list.filter((s) => visited.has(s.id)).length;
+    const li = document.createElement('li');
+    li.textContent = list.length
+      ? `${pref}：${n} / ${list.length}（${percent(n, list.length)}%）`
+      : `${pref}：登録なし`;
+    return li;
+  }));
+}
+
+async function renderHistory() {
+  const visits = await run('visits', 'readonly', (store) => store.getAll());
+  visits.sort((a, b) => b.date.localeCompare(a.date)); // 新しい順
+  $('empty').hidden = visits.length > 0;
+  $('visits').replaceChildren(...visits.map((visit) => {
+    const spot = allSpots.find((s) => s.id === visit.id);
+    const li = document.createElement('li');
+    li.textContent = spot
+      ? `${visit.date}　${spot.pref} ${spot.place}（${spot.pokemon}）`
+      : `${visit.date}　一覧にないポケふた（${visit.id}）`;
+    if (spot) li.onclick = () => openDetail(spot);
+    return li;
+  }));
+}
+
+let page = 'map';
+function refresh() {
+  if (page === 'stats') return renderStats();
+  if (page === 'history') return renderHistory();
+}
+for (const button of document.querySelectorAll('nav button')) {
+  button.onclick = () => {
+    page = button.dataset.page;
+    for (const id of ['stats', 'history', 'settings']) $(id).hidden = id !== page;
+    for (const b of document.querySelectorAll('nav button')) b.classList.toggle('active', b === button);
+    refresh();
+  };
+}
+$('detail').addEventListener('close', refresh);
+
+// ---- CSVの読み込み ----
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((v) => v.trim()));
+}
+
+// 1件分を確認して、おかしければ理由を返す
+function checkSpot(s) {
+  if (!s.id || !s.place || !s.pokemon) return 'id・place・pokemon は必須です';
+  if (!PREFS.includes(s.pref)) return '都道府県名が正しくありません';
+  if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng) || s.lat < 20 || s.lat > 46 || s.lng < 122 || s.lng > 154) return '緯度・経度が正しくありません';
+  if (s.url && !s.url.startsWith('https://')) return 'url は https:// で始めてください';
+  return '';
+}
+
+// 複数の入れ物への書き込みを、全部成功か全部取り消しにする
+function writeAll(data, clearSpots) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['visits', 'photos', 'spots'], 'readwrite');
+    if (clearSpots) tx.objectStore('spots').clear();
+    for (const name in data) for (const item of data[name]) tx.objectStore(name).put(item);
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+$('csv').onchange = async () => {
+  try {
+    const buffer = await $('csv').files[0].arrayBuffer();
+    let text;
+    // ExcelのCSVはShift_JISのことがあるので、両方に対応する
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+    catch { text = new TextDecoder('shift_jis').decode(buffer); }
+    const [header, ...rows] = parseCSV(text.replace(/^\uFEFF/, ''));
+    const keys = header.map((h) => h.trim());
+    const ids = new Set();
+    const list = rows.map((row, i) => {
+      const o = Object.fromEntries(keys.map((k, j) => [k, (row[j] || '').trim()]));
+      const spot = { id: o.id, pref: o.pref, place: o.place, pokemon: o.pokemon,
+                     lat: o.lat ? Number(o.lat) : NaN, lng: o.lng ? Number(o.lng) : NaN, url: o.url || '' };
+      const problem = checkSpot(spot) || (ids.has(spot.id) ? 'id が重複しています' : '');
+      if (problem) throw new Error(`${i + 2}件目の行: ${problem}`);
+      ids.add(spot.id);
+      return spot;
+    });
+    if (!list.length) throw new Error('データがありません');
+    if (confirm(`${list.length}件で一覧を入れ替えますか？`)) {
+      await writeAll({ spots: list }, true);
+      await loadSpots();
+      alert('読み込みました');
+    }
+  } catch (error) {
+    alert('読み込めませんでした: ' + error.message);
+  }
+  $('csv').value = '';
+};
+
+// ---- バックアップと復元 ----
+const toDataURL = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+
+let backupFile;
+$('backup').onclick = async () => {
+  try {
+    const getAll = (name) => run(name, 'readonly', (store) => store.getAll());
+    const photos = [];
+    for (const p of await getAll('photos')) photos.push({ id: p.id, data: await toDataURL(p.blob) });
+    const json = JSON.stringify({ app: 'pokefuta', visits: await getAll('visits'), spots: await getAll('spots'), photos });
+    backupFile = new File([json], `pokefuta-backup-${today()}.json`, { type: 'application/json' });
+    $('share').hidden = false; // iPhoneの共有画面は、ボタンを押した直後でないと開けない
+  } catch (error) {
+    alert('作成できませんでした: ' + error);
+  }
+};
+
+$('share').onclick = async () => {
+  if (navigator.canShare?.({ files: [backupFile] })) {
+    await navigator.share({ files: [backupFile] }).catch(() => {});
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(backupFile);
+    a.download = backupFile.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+};
+
+$('restore').onchange = async () => {
+  try {
+    const data = JSON.parse(await $('restore').files[0].text());
+    if (data.app !== 'pokefuta') throw new Error('このアプリのバックアップではありません');
+    if (data.visits.some((v) => !v.id || !/^\d{4}-\d{2}-\d{2}$/.test(v.date))) throw new Error('訪問記録が壊れています');
+    if (data.spots.some((s) => checkSpot(s))) throw new Error('一覧が壊れています');
+    const photos = [];
+    for (const p of data.photos) {
+      if (!p.id || !p.data.startsWith('data:image/jpeg;base64,')) throw new Error('写真が壊れています');
+      const bytes = Uint8Array.from(atob(p.data.split(',')[1]), (c) => c.charCodeAt(0));
+      photos.push({ id: p.id, blob: new Blob([bytes], { type: 'image/jpeg' }) });
+    }
+    if (confirm('バックアップを復元しますか？')) {
+      await writeAll({ visits: data.visits, spots: data.spots, photos }, data.spots.length > 0);
+      await loadSpots();
+      alert('復元しました');
+    }
+  } catch (error) {
+    alert('復元できませんでした: ' + error.message);
+  }
+  $('restore').value = '';
+};
+
 // ---- 起動 ----
 async function start() {
   db = await openDB();
   // データを勝手に消さないようブラウザに依頼する
   navigator.storage?.persist?.();
-
-  for (const spot of spots) {
-    markers[spot.id] = L.circleMarker([spot.lat, spot.lng], { radius: 11, weight: 3 })
-      .addTo(map)
-      .on('click', () => openDetail(spot));
-  }
-
-  const visits = await run('visits', 'readonly', (store) => store.getAll());
-  const visited = new Set(visits.map((v) => v.id));
-  for (const spot of spots) paint(spot.id, visited.has(spot.id));
+  await loadSpots();
+  // オフラインでも起動できるようにする
+  navigator.serviceWorker?.register('sw.js');
 }
 
 start().catch((error) => alert('起動できませんでした: ' + error));

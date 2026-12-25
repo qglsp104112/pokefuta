@@ -2,33 +2,58 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ポケふた手帳</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <style>
-    html, body { margin: 0; font-family: system-ui, sans-serif; }
-    #map { height: 100dvh; }
-    /* 詳細画面は指が届きやすい下側に出す */
-    dialog { width: 100%; max-width: 480px; box-sizing: border-box; margin: auto auto 0;
-             border: 0; border-radius: 16px 16px 0 0;
-             padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
-    /* 16px未満だとiPhoneが入力時に画面を拡大してしまう */
-    input, button { font-size: 16px; padding: 10px; }
-    button { width: 100%; margin-top: 8px; }
-    /* 写真を入れても画面からはみ出さず、中でスクロールできるようにする */
-    dialog { max-height: 90dvh; overflow-y: auto; }
-    #photo { display: block; width: 100%; max-height: 40dvh; object-fit: contain; }
-    #photo[hidden] { display: none; }
-    #file { max-width: 100%; }
-  </style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="map"></div>
+  <main>
+    <div id="map"></div>
+
+    <section id="stats" class="page" hidden>
+      <h2>収集率</h2>
+      <p id="total"></p>
+      <progress id="totalBar" max="1" value="0"></progress>
+      <p class="note">登録されている一覧の中での割合です。</p>
+      <ul id="prefs"></ul>
+    </section>
+
+    <section id="history" class="page" hidden>
+      <h2>訪問履歴</h2>
+      <p id="empty">まだ記録がありません。</p>
+      <ul id="visits"></ul>
+    </section>
+
+    <section id="settings" class="page" hidden>
+      <h2>ポケふた一覧の読み込み</h2>
+      <p class="note">CSVの1行目は id,pref,place,pokemon,lat,lng,url です。読み込むと一覧が入れ替わります（訪問記録と写真は残ります）。</p>
+      <input type="file" id="csv" accept=".csv,text/csv">
+      <h2>バックアップ</h2>
+      <p class="note">記録・写真・一覧を1つのファイルにします。</p>
+      <button id="backup">バックアップを作る</button>
+      <button id="share" hidden>ファイルを保存する</button>
+      <h2>復元</h2>
+      <p class="note">同じidの記録は、ファイルの内容で上書きします。</p>
+      <input type="file" id="restore" accept=".json,application/json">
+    </section>
+  </main>
+
+  <nav>
+    <button data-page="map" class="active">地図</button>
+    <button data-page="stats">収集率</button>
+    <button data-page="history">履歴</button>
+    <button data-page="settings">設定</button>
+  </nav>
 
   <dialog id="detail">
     <h2 id="title"></h2>
     <p id="place"></p>
+    <p><a id="route" target="_blank" rel="noopener">Googleマップで開く</a>
+       <a id="official" target="_blank" rel="noopener">詳細ページ</a></p>
     <p id="status"></p>
     <label>訪問日 <input type="date" id="date"></label>
     <button id="save">この日付で訪問済みにする</button>
@@ -40,7 +65,7 @@
     <button id="close">閉じる</button>
   </dialog>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
   <script src="spots.js"></script>
   <script src="app.js"></script>
 </body>
