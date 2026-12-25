@@ -1,7 +1,8 @@
 // アプリ本体を端末に保存して、圏外でも開けるようにする
-const CACHE = 'pokefuta-v5';
-const FILES = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'spots.js', 'manifest.webmanifest', 'icon-180.png',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
+const CACHE = 'pokefuta-v6';
+const FILES = ['./', 'index.html', 'style.css?v=6', 'app.js?v=6', 'spots.js', 'manifest.webmanifest', 'icon-180.png',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css', 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css', 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js', 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.1/leaflet-maplibre-gl.js', 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js'];
 
 self.addEventListener('install', (event) => {
   // no-cache: ブラウザに残った古いファイルを使わず、サーバーに確認する

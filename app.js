@@ -37,10 +37,65 @@ function run(name, mode, action) {
 }
 
 // ---- 地図 ----
-const map = L.map('map', { zoomControl: false }).setView([36.5, 137.5], 5);
-L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+const map = L.map('map', { zoomControl: false, maxZoom: 18 }).setView([36.5, 137.5], 5);
+// ---- 地図の背景 ----
+let baseLayer, baseRequest = 0;
+
+const gsiLayer = () => L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
   maxZoom: 18,
   attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>'
+});
+
+// OpenFreeMapの地図を、地名を日本語にして表示する。失敗したら地理院地図にする
+async function setBase(name) {
+  const number = ++baseRequest;
+  let layer;
+  try {
+    if (name === 'gsi') layer = gsiLayer();
+    else {
+      const response = await fetch(`https://tiles.openfreemap.org/styles/${name}`);
+      if (!response.ok) throw new Error(response.status);
+      const style = await response.json();
+      for (const item of style.layers) {
+        const field = item.layout?.['text-field'];
+        if (field && JSON.stringify(field).includes('name')) {
+          item.layout['text-field'] = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
+        }
+      }
+      layer = L.maplibreGL({
+        style,
+        attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://openmaptiles.org">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      });
+    }
+    if (number !== baseRequest) return; // 後から別の地図が選ばれた
+    baseLayer?.remove();
+    baseLayer = layer.addTo(map);
+  } catch (error) {
+    console.warn('地図を切り替えます', error);
+    if (number !== baseRequest) return;
+    baseLayer?.remove();
+    baseLayer = gsiLayer().addTo(map);
+  }
+}
+
+let savedStyle = 'liberty';
+try { savedStyle = localStorage.getItem('mapStyle') || savedStyle; } catch {}
+$('mapStyle').value = savedStyle;
+$('mapStyle').onchange = () => {
+  try { localStorage.setItem('mapStyle', $('mapStyle').value); } catch {}
+  setBase($('mapStyle').value);
+};
+setBase(savedStyle);
+
+// 近くのピンは、数字の丸にまとめる
+const cluster = L.markerClusterGroup({
+  maxClusterRadius: 45,
+  disableClusteringAtZoom: 13,
+  showCoverageOnHover: false,
+  iconCreateFunction: (group) => L.divIcon({
+    className: '', iconSize: [40, 40],
+    html: `<div class="cluster">${group.getChildCount()}</div>`
+  })
 }).addTo(map);
 
 const markers = {};   // id -> ピン
@@ -196,7 +251,7 @@ const PREFS = '北海道,青森県,岩手県,宮城県,秋田県,山形県,福�
 async function loadSpots() {
   const saved = await run('spots', 'readonly', (store) => store.getAll());
   allSpots = saved.length ? saved : spots;
-  Object.values(markers).forEach((m) => m.remove());
+  cluster.clearLayers();
   for (const id in markers) delete markers[id];
   for (const spot of allSpots) {
     markers[spot.id] = L.marker([spot.lat, spot.lng], { title: spot.place })
@@ -223,11 +278,14 @@ function matches(state, visited, wish) {
 }
 function updateMap() {
   let done = 0;
+  const visible = [];
   for (const marker of Object.values(markers)) {
     if (marker.visited) done++;
     const show = matches(filter, marker.visited, marker.wish);
-    if (show) marker.addTo(map); else marker.remove();
+    if (show) visible.push(marker);
   }
+  cluster.clearLayers();
+  cluster.addLayers(visible);
   const all = allSpots.length;
   $('hudText').textContent = `${done} / ${all}`;
   $('hudBar').style.width = `${percent(done, all)}%`;
