@@ -1,10 +1,19 @@
 // アプリ本体を端末に保存して、圏外でも開けるようにする
-const CACHE = 'pokefuta-v1';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'spots.js', 'manifest.webmanifest', 'icon-180.png',
+const CACHE = 'pokefuta-v5';
+const FILES = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'spots.js', 'manifest.webmanifest', 'icon-180.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  // no-cache: ブラウザに残った古いファイルを使わず、サーバーに確認する
+  event.waitUntil(caches.open(CACHE).then((cache) =>
+    cache.addAll(FILES.map((file) => new Request(file, { cache: 'no-cache' })))));
+  self.skipWaiting();
+});
+
+// 古い版の保存ファイルを片付ける（記録や写真は別の場所なので消えない）
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys().then((keys) =>
+    Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))));
 });
 
 // まず通信して最新版を使い、失敗したら保存した版を使う
@@ -12,7 +21,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== location.origin && url.host !== 'unpkg.com') return; // 地図画像は保存しない
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
