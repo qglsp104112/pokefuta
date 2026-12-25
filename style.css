@@ -86,8 +86,16 @@ dialog .head #x { width: 44px; height: 44px; flex: none; margin: 0; padding: 0; 
 #badges li { display: flex; flex-direction: column; align-items: center; border: 2px dashed #cbd5e1; border-radius: 14px; opacity: .55; }
 #badges li.earned { border: 2px solid var(--accent); background: var(--card); opacity: 1; }
 
-/* iPhoneがダークモードのときは暗い配色にする */
+html[data-theme="dark"] { --bg: #0f1a1a; --card: #1b2a2a; --text: #e8f0ee; --sub: #9fb0b0; --main: #0d9488; color-scheme: dark; }
+html[data-theme="dark"] dialog { background: var(--card); }
+html[data-theme="dark"] input[type="search"], html[data-theme="dark"] select, html[data-theme="dark"] textarea { background: var(--card); border-color: #3b4f4f; }
+html[data-theme="dark"] .page > button, html[data-theme="dark"] dialog button { background: #2c3f3f; }
+html[data-theme="dark"] .bar { background: #334747; }
+html[data-theme="dark"] nav button.active, html[data-theme="dark"] a { color: #2dd4bf; }
+html[data-theme="dark"] #remove, html[data-theme="dark"] #removePhoto { color: #f87171 !important; }
+
 @media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
   :root { --bg: #0f1a1a; --card: #1b2a2a; --text: #e8f0ee; --sub: #9fb0b0; --main: #0d9488; color-scheme: dark; }
   dialog { background: var(--card); }
   input[type="search"], select, textarea { background: var(--card); border-color: #3b4f4f; }
@@ -95,4 +103,5 @@ dialog .head #x { width: 44px; height: 44px; flex: none; margin: 0; padding: 0; 
   .bar { background: #334747; }
   nav button.active, a { color: #2dd4bf; }
   #remove, #removePhoto { color: #f87171 !important; }
+  }
 }
