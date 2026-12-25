@@ -5,35 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ポケふた手帳</title>
-  <!-- Leaflet（地図を表示する無料の部品）の見た目 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
-    html, body { margin: 0; }
-    /* dvh: iPhoneのバーの伸び縮みに合わせた画面の高さ */
+    html, body { margin: 0; font-family: system-ui, sans-serif; }
     #map { height: 100dvh; }
+    /* 詳細画面は指が届きやすい下側に出す */
+    dialog { width: 100%; max-width: 480px; box-sizing: border-box; margin: auto auto 0;
+             border: 0; border-radius: 16px 16px 0 0;
+             padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+    /* 16px未満だとiPhoneが入力時に画面を拡大してしまう */
+    input, button { font-size: 16px; padding: 10px; }
+    button { width: 100%; margin-top: 8px; }
+    /* 写真を入れても画面からはみ出さず、中でスクロールできるようにする */
+    dialog { max-height: 90dvh; overflow-y: auto; }
+    #photo { display: block; width: 100%; max-height: 40dvh; object-fit: contain; }
+    #photo[hidden] { display: none; }
+    #file { max-width: 100%; }
   </style>
 </head>
 <body>
   <div id="map"></div>
 
+  <dialog id="detail">
+    <h2 id="title"></h2>
+    <p id="place"></p>
+    <p id="status"></p>
+    <label>訪問日 <input type="date" id="date"></label>
+    <button id="save">この日付で訪問済みにする</button>
+    <button id="remove">未訪問に戻す</button>
+    <hr>
+    <img id="photo" alt="撮影した写真" hidden>
+    <p><label>写真を追加・変更 <input type="file" id="file" accept="image/*"></label></p>
+    <button id="removePhoto">写真を削除</button>
+    <button id="close">閉じる</button>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="spots.js"></script>
-  <script>
-    // 日本全体が見える位置と拡大率で地図を作る
-    const map = L.map('map').setView([36.5, 137.5], 5);
-
-    // 地理院タイル（地図の画像）。出典の表示が必要
-    L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>'
-    }).addTo(map);
-
-    // データを1件ずつ取り出してピンを立てる
-    for (const spot of spots) {
-      L.marker([spot.lat, spot.lng])
-        .addTo(map)
-        .bindPopup(`<b>${spot.pokemon}</b><br>${spot.pref} ${spot.place}`);
-    }
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>
