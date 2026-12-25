@@ -5,8 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>ポケふた手帳</title>
+  <!-- Leaflet（地図を表示する無料の部品）の見た目 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html, body { margin: 0; }
+    /* dvh: iPhoneのバーの伸び縮みに合わせた画面の高さ */
+    #map { height: 100dvh; }
+  </style>
 </head>
 <body>
-  <h1>Hello, ポケふた！</h1>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="spots.js"></script>
+  <script>
+    // 日本全体が見える位置と拡大率で地図を作る
+    const map = L.map('map').setView([36.5, 137.5], 5);
+
+    // 地理院タイル（地図の画像）。出典の表示が必要
+    L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>'
+    }).addTo(map);
+
+    // データを1件ずつ取り出してピンを立てる
+    for (const spot of spots) {
+      L.marker([spot.lat, spot.lng])
+        .addTo(map)
+        .bindPopup(`<b>${spot.pokemon}</b><br>${spot.pref} ${spot.place}`);
+    }
+  </script>
 </body>
 </html>
