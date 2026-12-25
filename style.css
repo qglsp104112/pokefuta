@@ -67,3 +67,9 @@ input[type="search"], select, textarea { width: 100%; box-sizing: border-box; fo
 
 .cluster { width: 40px; height: 40px; box-sizing: border-box; border: 3px solid #fff; border-radius: 50%;
   background: var(--main); color: #fff; font-weight: bold; display: grid; place-items: center; box-shadow: 0 2px 8px #0005; }
+
+/* 一覧のふた型アイコン */
+.lid { width: 60px; height: 60px; flex: none; box-sizing: border-box; border-radius: 50%; object-fit: cover; }
+div.lid { display: grid; place-items: center; color: #fff; font-size: 22px; font-weight: bold; border: 3px solid #92400e;
+  background: repeating-radial-gradient(circle, var(--accent) 0 8px, #d97706 8px 11px); text-shadow: 0 1px 3px #0009; }
+.lid.todo { filter: grayscale(1); opacity: .4; }

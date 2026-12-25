@@ -396,6 +396,23 @@ function distance(a, b) {
   return Math.hypot(x, y) * 6371;
 }
 
+let listURLs = [];
+
+// 訪問済みは自分の写真（なければ色付きのふた）、未訪問は薄いふた
+function lidImage(spot, photo, visited) {
+  let lid;
+  if (photo) {
+    lid = el('img', 'lid');
+    lid.alt = '';
+    lid.src = URL.createObjectURL(photo.blob);
+    listURLs.push(lid.src);
+  } else {
+    lid = el('div', 'lid', Array.from(spot.pokemon)[0]);
+  }
+  if (!visited) lid.classList.add('todo');
+  return lid;
+}
+
 async function renderList() {
   const word = $('search').value.trim();
   const pref = $('prefSelect').value;
@@ -404,15 +421,19 @@ async function renderList() {
     (!pref || s.pref === pref) &&
     (!word || `${s.pokemon} ${s.place} ${s.pref}`.includes(word)) &&
     matches(state, markers[s.id].visited, markers[s.id].wish));
+  const photos = new Map((await run('photos', 'readonly', (store) => store.getAll())).map((p) => [p.id, p]));
+  listURLs.forEach((url) => URL.revokeObjectURL(url));
+  listURLs = [];
   if (position) list.sort((a, b) => distance(position, a) - distance(position, b));
   $('count').textContent = `${list.length}件`;
   $('items').replaceChildren(...list.map((spot) => {
     const { visited, wish } = markers[spot.id];
     const li = el('li', 'card item');
-    const mark = el('div', visited ? 'mark done' : wish ? 'mark wish' : 'mark', visited ? '✓' : wish ? '★' : '');
+    const mark = lidImage(spot, photos.get(spot.id), visited);
     const body = el('div');
     const far = position ? `・直線で約${distance(position, spot).toFixed(1)}km` : '';
-    body.append(el('strong', '', spot.pokemon), el('small', '', `${spot.pref} ${spot.place}${far}`));
+    const badge = visited ? '✓ ' : wish ? '★ ' : '';
+    body.append(el('strong', '', badge + spot.pokemon), el('small', '', `${spot.pref} ${spot.place}${far}`));
     li.append(mark, body);
     li.onclick = () => openDetail(spot);
     return li;
