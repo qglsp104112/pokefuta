@@ -70,11 +70,13 @@ async function setBase(name) {
     if (number !== baseRequest) return; // 後から別の地図が選ばれた
     baseLayer?.remove();
     baseLayer = layer.addTo(map);
+    map.invalidateSize({ pan: false });
   } catch (error) {
     console.warn('地図を切り替えます', error);
     if (number !== baseRequest) return;
     baseLayer?.remove();
     baseLayer = gsiLayer().addTo(map);
+    map.invalidateSize({ pan: false });
   }
 }
 
@@ -526,6 +528,7 @@ for (const button of document.querySelectorAll('nav button')) {
     page = button.dataset.page;
     for (const id of ['stats', 'list', 'history', 'settings']) $(id).hidden = id !== page;
     for (const b of document.querySelectorAll('nav button')) b.classList.toggle('active', b === button);
+    if (page === 'map') requestAnimationFrame(() => map.invalidateSize({ pan: false }));
     refresh();
   };
 }
