@@ -164,11 +164,13 @@ $('file').onchange = async () => {
   $('file').value = '';
 };
 
-$('removePhoto').onclick = async () => {
-  if (!confirm('写真を削除しますか？')) return;
-  await run('photos', 'readwrite', (store) => store.delete(current.id));
-  showPhoto(null);
-};
+const resetRemovePhoto = twoTap($('removePhoto'), '写真を削除', async () => {
+  const id = current.id;
+  await run('photos', 'readwrite', (store) => store.delete(id));
+  if (current.id === id) showPhoto(null);
+  toast('写真を削除しました');
+});
+function resetButtons() { resetRemove(); resetRemovePhoto(); }
 
 // ---- メモと行きたい ----
 function showWish(wish) {
@@ -215,10 +217,9 @@ async function openDetail(spot) {
   $('official').hidden = !spot.url;
   if (spot.url) $('official').href = spot.url;
   $('place').textContent = `${spot.pref} ${spot.place}`;
-  $('status').textContent = visit ? `訪問済み（${visit.date}）` : '未訪問';
-  $('date').value = visit ? visit.date : today();
+  showVisit(visit);
   $('date').max = today();
-  $('remove').hidden = !visit;
+  resetButtons();
   const photo = await run('photos', 'readonly', (store) => store.get(spot.id));
   showPhoto(photo?.blob);
   const note = await run('notes', 'readonly', (store) => store.get(spot.id));
@@ -227,22 +228,72 @@ async function openDetail(spot) {
   $('detail').showModal();
 }
 
+// ---- 訪問の記録 ----
+function showVisit(visit) {
+  $('badge').textContent = visit ? '✓ 訪問済み' : '未訪問';
+  $('badge').className = visit ? 'done' : '';
+  $('status').textContent = visit ? `訪問日：${visit.date}` : '';
+  $('date').value = visit ? visit.date : today();
+  $('save').textContent = visit ? '訪問日を変更する' : 'この日付で訪問済みにする';
+  $('remove').hidden = !visit;
+}
+
+let toastTimer;
+function toast(message) {
+  const box = $('toast');
+  box.textContent = message;
+  // 詳細画面より手前に出すため、いったん閉じてから開く
+  if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.hidePopover?.(), 2000);
+}
+
+// 確認の小窓は使わず、同じボタンをもう一度押して実行する
+function twoTap(button, label, action) {
+  let timer;
+  const reset = () => { clearTimeout(timer); delete button.dataset.armed; button.textContent = label; };
+  button.onclick = async () => {
+    if (!button.dataset.armed) {
+      button.dataset.armed = '1';
+      button.textContent = 'もう一度押すと実行します';
+      timer = setTimeout(reset, 4000);
+      return;
+    }
+    reset();
+    try { await action(); } catch (error) { alert('失敗しました: ' + error); }
+  };
+  return reset;
+}
+
 $('save').onclick = async () => {
+  const id = current.id;
   const date = $('date').value;
   if (!date || date > today()) return alert('今日までの日付を入れてください');
-  await run('visits', 'readwrite', (store) => store.put({ id: current.id, date }));
-  paint(current.id, true);
-  $('detail').close();
+  await run('visits', 'readwrite', (store) => store.put({ id, date }));
+  paint(id, true);
+  if (current.id === id) showVisit({ date });
+  toast('訪問を記録しました');
 };
 
-$('remove').onclick = async () => {
-  if (!confirm('訪問記録を消しますか？')) return;
-  await run('visits', 'readwrite', (store) => store.delete(current.id));
-  paint(current.id, false);
-  $('detail').close();
-};
+const resetRemove = twoTap($('remove'), '未訪問に戻す', async () => {
+  const id = current.id;
+  await run('visits', 'readwrite', (store) => store.delete(id));
+  paint(id, false);
+  if (current.id === id) showVisit(null);
+  toast('未訪問に戻しました');
+});
 
-$('close').onclick = () => $('detail').close();
+// ---- 詳細画面を閉じる ----
+$('x').onclick = () => $('detail').close();
+// 画面の外（暗い部分）を押したら閉じる。指を置いた場所も外のときだけ
+const outside = (e) => {
+  const r = $('detail').getBoundingClientRect();
+  return e.target === $('detail') && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right);
+};
+let downOutside = false;
+$('detail').addEventListener('pointerdown', (e) => { downOutside = outside(e); });
+$('detail').addEventListener('click', (e) => { if (downOutside && outside(e)) $('detail').close(); });
+
 
 // ---- ピン ----
 const PREFS = '北海道,青森県,岩手県,宮城県,秋田県,山形県,福島県,茨城県,栃木県,群馬県,埼玉県,千葉県,東京都,神奈川県,新潟県,富山県,石川県,福井県,山梨県,長野県,岐阜県,静岡県,愛知県,三重県,滋賀県,京都府,大阪府,兵庫県,奈良県,和歌山県,鳥取県,島根県,岡山県,広島県,山口県,徳島県,香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県'.split(',');
@@ -326,6 +377,18 @@ async function renderStats() {
   $('rate').textContent = `${rate}%`;
   $('ring').style.setProperty('--rate', `${rate}%`);
   $('total').textContent = `全国 ${done} / ${allSpots.length}`;
+
+  const complete = PREFS.filter((pref) => {
+    const list = allSpots.filter((s) => s.pref === pref);
+    return list.length && list.every((s) => visited.has(s.id));
+  }).length;
+  const goals = [['はじめの1枚', done, 1], ['10枚', done, 10], ['50枚', done, 50], ['100枚', done, 100],
+                 ['250枚', done, 250], ['県を制覇', complete, 1]];
+  $('badges').replaceChildren(...goals.map(([name, value, goal]) => {
+    const li = el('li', value >= goal ? 'earned' : '');
+    li.append(el('strong', '', name), el('small', '', value >= goal ? '達成' : `あと${goal - value}`));
+    return li;
+  }));
 
   const rows = PREFS.map((pref) => {
     const list = allSpots.filter((s) => s.pref === pref);
@@ -413,7 +476,9 @@ function lidImage(spot, photo, visited) {
   return lid;
 }
 
+let listRequest = 0; // 後から始めた表示だけを使うための番号
 async function renderList() {
+  const number = ++listRequest;
   const word = $('search').value.trim();
   const pref = $('prefSelect').value;
   const state = $('stateSelect').value;
@@ -422,6 +487,7 @@ async function renderList() {
     (!word || `${s.pokemon} ${s.place} ${s.pref}`.includes(word)) &&
     matches(state, markers[s.id].visited, markers[s.id].wish));
   const photos = new Map((await run('photos', 'readonly', (store) => store.getAll())).map((p) => [p.id, p]));
+  if (number !== listRequest) return;
   listURLs.forEach((url) => URL.revokeObjectURL(url));
   listURLs = [];
   if (position) list.sort((a, b) => distance(position, a) - distance(position, b));
