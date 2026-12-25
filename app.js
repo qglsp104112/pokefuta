@@ -89,6 +89,22 @@ $('mapStyle').onchange = () => {
 };
 setBase(savedStyle);
 
+let savedTheme = 'light';
+try { savedTheme = localStorage.getItem('appTheme') || savedTheme; } catch {}
+
+function applyTheme(theme) {
+  if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.dataset.theme = theme;
+  if ($('appTheme')) $('appTheme').value = theme;
+}
+
+applyTheme(savedTheme);
+$('appTheme').onchange = () => {
+  const theme = $('appTheme').value;
+  try { localStorage.setItem('appTheme', theme); } catch {}
+  applyTheme(theme);
+};
+
 // 近くのピンは、数字の丸にまとめる
 const cluster = L.markerClusterGroup({
   maxClusterRadius: 45,
