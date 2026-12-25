@@ -1,24 +1,66 @@
-html, body { margin: 0; height: 100dvh; font-family: system-ui, sans-serif; }
+:root { --main: #0f766e; --accent: #f59e0b; --bg: #f3f6f5; --card: #fff; --text: #17302c; --sub: #64748b; }
+html, body { margin: 0; height: 100dvh; font-family: system-ui, sans-serif; color: var(--text); background: var(--bg); }
 body { display: flex; flex-direction: column; }
-main { flex: 1; min-height: 0; position: relative; }
+main { flex: 1; min-height: 0; position: relative; isolation: isolate; }
 #map { height: 100%; }
-/* 各画面は地図の上に重ねる（地図を作り直さずに済む） */
-.page { position: absolute; inset: 0; overflow-y: auto; background: #fff; z-index: 1000;
-        padding: calc(12px + env(safe-area-inset-top)) 16px 24px; }
-nav { display: flex; border-top: 1px solid #ddd; padding-bottom: env(safe-area-inset-bottom); }
-nav button { flex: 1; border: 0; background: none; margin: 0; padding: 14px 0; }
-nav button.active { color: #16a34a; font-weight: bold; }
-/* 16px未満だとiPhoneが入力時に画面を拡大してしまう */
-input, button { font-size: 16px; padding: 10px; }
-input[type="file"] { max-width: 100%; box-sizing: border-box; }
-.page button, dialog button { width: 100%; margin-top: 8px; }
-[hidden] { display: none !important; }
+
+/* 地図の上の収集状況と絞り込み */
+#hud { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; z-index: 900; }
+.card { background: var(--card); border-radius: 16px; padding: 12px 14px; box-shadow: 0 2px 10px #0f172a1f; }
+.row { display: flex; justify-content: space-between; gap: 8px; }
+.bar { height: 8px; margin-top: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--main), var(--accent)); }
+#filters { display: flex; gap: 8px; margin-top: 8px; }
+#filters button, #locate { border: 0; border-radius: 99px; padding: 8px 14px; background: var(--card); color: var(--text); box-shadow: 0 2px 8px #0f172a26; }
+#filters button.active { background: var(--main); color: #fff; }
+#locate { position: absolute; right: 12px; bottom: 32px; z-index: 900; }
+
+/* ピン */
+.pin { width: 30px; height: 30px; margin: 2px; border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+       background: #94a3b8; box-shadow: 0 2px 6px #0006; box-sizing: border-box; }
+.pin.done { background: var(--accent); }
+.pin span { display: block; transform: rotate(45deg); color: #fff; font-weight: bold; text-align: center; line-height: 24px; }
+
+/* 各画面 */
+.page { position: absolute; inset: 0; overflow-y: auto; background: var(--bg); z-index: 1000;
+        padding: calc(16px + env(safe-area-inset-top)) 16px 24px; }
+h2 { margin: 8px 0 12px; font-size: 22px; }
 ul { list-style: none; padding: 0; }
-li { padding: 10px 0; border-bottom: 1px solid #eee; }
-progress { width: 100%; }
-.note { color: #666; font-size: 14px; }
-a { margin-right: 16px; }
-dialog { width: 100%; max-width: 480px; max-height: 90dvh; overflow-y: auto; box-sizing: border-box;
-         margin: auto auto 0; border: 0; border-radius: 16px 16px 0 0;
-         padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
-#photo { display: block; width: 100%; max-height: 40dvh; object-fit: contain; }
+li.card { margin-bottom: 10px; }
+.none { opacity: .5; }
+#hero { display: flex; flex-direction: column; align-items: center; }
+#ring { width: 160px; height: 160px; border-radius: 50%; display: grid; place-items: center;
+        background: conic-gradient(var(--main) var(--rate, 0%), #e2e8f0 0); }
+#ring span { width: 126px; height: 126px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font-size: 30px; font-weight: bold; }
+#total { font-size: 18px; }
+.item { display: flex; gap: 12px; align-items: center; }
+.item small, .item strong { display: block; }
+.thumb { width: 64px; height: 64px; flex: none; border-radius: 12px; object-fit: cover; }
+div.thumb { display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 24px; }
+
+nav { display: flex; background: var(--card); box-shadow: 0 -1px 8px #0f172a14; padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; border: 0; background: none; color: var(--sub); padding: 16px 0; }
+nav button.active { color: var(--main); font-weight: bold; box-shadow: inset 0 3px var(--main); }
+
+/* 16px未満だとiPhoneが入力時に画面を拡大してしまう */
+input, button { font-size: 16px; font-family: inherit; }
+input { padding: 8px; max-width: 100%; box-sizing: border-box; }
+.page > button, dialog button { width: 100%; margin-top: 10px; padding: 13px; border: 0; border-radius: 12px; background: #e2e8f0; color: var(--text); }
+#save, #backup, #share { background: var(--main) !important; color: #fff !important; }
+#remove, #removePhoto { background: none !important; color: #b91c1c !important; }
+[hidden] { display: none !important; }
+.note, small { color: var(--sub); font-size: 14px; }
+a { display: inline-block; margin-right: 16px; color: var(--main); }
+dialog { width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; box-sizing: border-box; color: var(--text);
+         margin: auto auto 0; border: 0; border-radius: 24px 24px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+dialog::backdrop { background: #0f172a66; }
+#photo { display: block; width: 100%; max-height: 40dvh; object-fit: contain; border-radius: 12px; }
+
+/* 一覧とメモ */
+input[type="search"], select, textarea { width: 100%; box-sizing: border-box; font-size: 16px; font-family: inherit;
+  padding: 10px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: var(--text); }
+.controls { display: flex; gap: 8px; margin-top: 8px; }
+.mark { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #cbd5e1; color: #fff; font-weight: bold; }
+.mark.done { background: var(--accent); }
+.mark.wish, .pin.wish { background: #db2777; }
+#filters { flex-wrap: wrap; }

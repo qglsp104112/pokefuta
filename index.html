@@ -14,12 +14,43 @@
   <main>
     <div id="map"></div>
 
+    <div id="hud">
+      <div class="card">
+        <div class="row"><strong>ポケふた手帳</strong><span id="hudText"></span></div>
+        <div class="bar"><i id="hudBar"></i></div>
+      </div>
+      <div id="filters">
+        <button data-filter="all" class="active">すべて</button>
+        <button data-filter="todo">未訪問</button>
+        <button data-filter="done">訪問済み</button>
+        <button data-filter="wish">行きたい</button>
+      </div>
+    </div>
+    <button id="locate">現在地</button>
+
     <section id="stats" class="page" hidden>
       <h2>収集率</h2>
-      <p id="total"></p>
-      <progress id="totalBar" max="1" value="0"></progress>
+      <div id="hero">
+        <div id="ring"><span id="rate"></span></div>
+        <p id="total"></p>
+      </div>
       <p class="note">登録されている一覧の中での割合です。</p>
       <ul id="prefs"></ul>
+    </section>
+
+    <section id="list" class="page" hidden>
+      <h2>一覧</h2>
+      <input type="search" id="search" placeholder="ポケモン名・場所・市町村で検索">
+      <div class="controls">
+        <select id="prefSelect" aria-label="都道府県"><option value="">全国</option></select>
+        <select id="stateSelect" aria-label="状態">
+          <option value="all">すべて</option><option value="todo">未訪問</option>
+          <option value="done">訪問済み</option><option value="wish">行きたい</option>
+        </select>
+      </div>
+      <button id="near">現在地から近い順にする</button>
+      <p class="note" id="count"></p>
+      <ul id="items"></ul>
     </section>
 
     <section id="history" class="page" hidden>
@@ -45,6 +76,7 @@
   <nav>
     <button data-page="map" class="active">地図</button>
     <button data-page="stats">収集率</button>
+    <button data-page="list">一覧</button>
     <button data-page="history">履歴</button>
     <button data-page="settings">設定</button>
   </nav>
@@ -54,6 +86,8 @@
     <p id="place"></p>
     <p><a id="route" target="_blank" rel="noopener">Googleマップで開く</a>
        <a id="official" target="_blank" rel="noopener">詳細ページ</a></p>
+    <button id="showMap">地図で見る</button>
+    <button id="wish"></button>
     <p id="status"></p>
     <label>訪問日 <input type="date" id="date"></label>
     <button id="save">この日付で訪問済みにする</button>
@@ -62,6 +96,7 @@
     <img id="photo" alt="撮影した写真" hidden>
     <p><label>写真を追加・変更 <input type="file" id="file" accept="image/*"></label></p>
     <button id="removePhoto">写真を削除</button>
+    <p><label>メモ<textarea id="memo" rows="3" placeholder="行き方、駐車場、思い出など"></textarea></label></p>
     <button id="close">閉じる</button>
   </dialog>
 
